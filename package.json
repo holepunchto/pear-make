@@ -48,9 +48,8 @@
     "test:bare": "brittle-bare test/index.js",
     "test:node": "brittle-node test/index.js",
     "lint": "prettier . --check && lunte",
-    "start": "bare bin.mjs",
-    "make": "bare bin.mjs",
-    "release": "bare bin.mjs release"
+    "make": "bare-build --standalone --name pear-make --out out/make bin.mjs",
+    "release": "node scripts/release.js"
   },
   "command": {
     "summary": "Make binaries & application containers from source",
@@ -142,6 +141,7 @@
     "bare-runtime": "^1.38.0",
     "brittle": "^4.5.0",
     "lunte": "^1.8.6",
+    "pear-build": "^1.3.2",
     "prettier": "^3.9.10",
     "prettier-config-holepunch": "^2.0.0",
     "test-tmp": "^1.4.0"

@@ -114,7 +114,7 @@ Every key is optional, and so is the file: `{ "make": {} }` is default when abse
 - `defaultTarget` – (optional) A build name, or an array of them, that a bare `pear make`
   makes instead of all of them. `--target` overrides it.
 - `toolchain` – (optional) Tool name → entry, merged over the `npm` and `pear` defaults.
-- `lifecycle` – (optional) `resolve`, `make`, `release`. See [Lifecycle](#lifecycle).
+- `lifecycle` – (optional) `resolve`, `make`, `release`, `resolveUnmet`, `resolveMet`. See [Lifecycle](#lifecycle).
 - `release` – (optional) `{ "target": "out/release" }`, where `pear make release` writes the
   deployment folder, relative to the project. `--to` overrides it for one run.
 - `builds` – (optional) An array of bare-build options objects. See [Builds](#builds).
@@ -167,13 +167,35 @@ Without `make.builds` build information is inferred from `package.json`, if pres
 
 The make lifecycle is `resolve -> make -> release`.
 
-| Step      | Default                              | Run by              |
-| --------- | ------------------------------------ | ------------------- |
-| `resolve` | `pear make resolve -u "npm install"` | `pear make resolve` |
-| `make`    | `pear make`                          | `pear make`         |
-| `release` | `pear make release`                  | `pear make release` |
+| Step      | Declared as | Absent means                                      |
+| --------- | ----------- | ------------------------------------------------- |
+| `resolve` | a command   | this command resolves: toolchain, then the tree   |
+| `make`    | a command   | this command builds, from `builds`                |
+| `release` | a command   | this command collects the deployment folder       |
 
-The `-u` flag is the fallback command to run for non-P2P deps.
+A step is either this command's own work or a command of yours. There is no third thing, and
+nothing is read out of a command line: a declared step is spawned, a step left out is done here.
+
+| Key             | Default        | Means                                                   |
+| --------------- | -------------- | ------------------------------------------------------- |
+| `resolveUnmet`  | `npm install`  | the command that installs a tree which is not all pear  |
+| `resolveUnmet`  | `false`        | npm never touches the tree                              |
+| `resolveMet`    | —              | the handover for a tree that is all pear links          |
+
+A declared `resolve` owns the tree, so `resolveUnmet` defaults to `false` beside one. `-u` on a run
+overrides it for that run.
+
+A declared step is spawned once and stops there. If the command is itself a `pear make` — any
+spelling of it, or a script that ends in one — it arrives with `PEAR_REPO_STEP` and
+`PEAR_REPO_STEP_ROOT` in its environment and runs that step rather than spawning it again. So
+`"make": "npm run make"` whose script is `pear make` builds once; so does `"make": "pear make"`,
+one hop later than leaving it out. A clone has a root of its own, so it runs its own declared
+steps, and a script that is not pear-make — the usual case, a wrapper that signs or notarizes — is
+untouched by any of this.
+
+A declared command keeps the flags it was declared with. The host is appended as `--host` when a
+run names one, and travels in `PEAR_MAKE_HOST` either way; nothing else of the run's is added to
+someone else's command.
 
 ### Toolchain
 
@@ -215,7 +237,7 @@ pear 3.7.0 (host)
 - `0 of 43 dependencies are pear links` counts direct dependencies only, no lockfile read
 
 - Out of range versions print causes a mitigation command to be output
-- A `lifecycle.resolve` without `-u` refuses the handover
+- `lifecycle.resolveUnmet: false` refuses the handover, and a declared `resolve` defaults to it
 - Use `-u "npm ci"` where the project commits a lockfile
 
 | Flag            | Does                                                             |

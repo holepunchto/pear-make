@@ -136,16 +136,7 @@ export default async function run(channel) {
     }
 
     if (mode === 'release') {
-      const own = configuration.flags.release
-
-      return render(
-        repo.release({
-          paths,
-          hosts: hosts.length > 0 ? hosts : own.host || [],
-          to: flags.to ?? own.to
-        }),
-        emit
-      )
+      return render(repo.release({ paths, hosts, to: flags.to ?? null }), emit)
     }
 
     const options = Configuration.overrides(passed)

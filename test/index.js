@@ -285,7 +285,11 @@ test('release - the deployment folder is what an install reads', BUILD, async (t
   const empty = make(nothing, '--json', 'release')
 
   t.is(empty.status, 1)
-  t.ok(empty.data('error').message.includes('pear make'), 'nothing built names the make to run')
+  t.ok(
+    empty.data('error').message.includes(`run: ${process.execPath}`),
+    'nothing built names the command that would build it, as invoked here'
+  )
+  t.ok(empty.data('error').message.includes(`--host ${HOST}`), 'for the host it is missing')
 })
 
 test('release - a host is an argument of its own, and flags come first', BUILD, async (t) => {
@@ -356,17 +360,64 @@ test('lifecycle - a script that calls pear make does not call itself', BUILD, as
   t.alike(run.names(), ['fixture'])
 })
 
-test('lifecycle - a step naming pear make is this process', BUILD, async (t) => {
+test(
+  'lifecycle - a step that comes back to pear make is the step, and builds',
+  BUILD,
+  async (t) => {
+    const dir = await fixture(t, 'reentry')
+    const file = path.join(dir, 'package.json')
+    const pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
+
+    pkg.scripts.make = `"${process.execPath}" "${BIN}" --json`
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2))
+
+    const run = make(dir, '--json')
+    const flat = run.stdout.replace(/\\/g, '')
+
+    t.is(run.status, 0)
+    t.is(run.all('script').length, 1, 'the project own command is spawned once')
+    t.is(run.data('script').command, 'npm run make')
+    t.is(
+      (flat.match(/"tag":"script"/g) || []).length,
+      1,
+      'and the pear-make it comes back to does not spawn it again'
+    )
+    t.is((flat.match(/"tag":"built"/g) || []).length, 1, 'the build happened there, once')
+    t.ok(fs.existsSync(artifact(dir, HOST, 'fixture')), 'and the artifact is this project own')
+  }
+)
+
+test('lifecycle - a step env belongs to the project it names', async (t) => {
+  const dir = await fixture(t, 'wrapper')
+  const elsewhere = { ...process.env, PEAR_REPO_STEP: 'make', PEAR_REPO_STEP_ROOT: FIXTURES }
+  const run = spawnSync(process.execPath, [BIN, '--json', '--host', OTHER], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: elsewhere
+  })
+
+  t.is(run.status, 0)
+  t.ok(run.stdout.includes('"tag":"script"'), 'another project step does not take this one over')
+  t.ok(fs.existsSync(path.join(dir, 'step.json')), 'so the wrapper ran as declared')
+})
+
+test('lifecycle - a step that names this command keeps the flags it was declared with', BUILD, async (t) => {
   const dir = await fixture(t, 'in-process')
+  const file = path.join(dir, 'pear.json')
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+
+  config.make.lifecycle.make = config.make.lifecycle.make.replace(
+    'SELF',
+    `"${process.execPath}" "${BIN}"`
+  )
+  fs.writeFileSync(file, JSON.stringify(config, null, 2))
+
   const run = make(dir, '--json', '--host', OTHER)
 
   t.is(run.status, 0)
-  t.absent(run.tags.includes('script'), 'never a subprocess, and never one off PATH')
-  t.alike(run.names(), ['picked'], 'the flags on the step are what it builds')
-
-  const own = make(dir, '--json', '--host', OTHER, '--target', 'unpicked')
-
-  t.alike(own.names(), ['unpicked'], 'and the run overrides them one flag at a time')
+  t.is(run.all('script').length, 1, 'a declared command is a command, spawned once')
+  t.ok(fs.existsSync(artifact(dir, OTHER, 'picked')), 'and it built what its own line names')
+  t.absent(fs.existsSync(artifact(dir, OTHER, 'unpicked')), 'and nothing else')
 })
 
 test('lifecycle - false skips a step, toolchain and all', async (t) => {
@@ -641,8 +692,11 @@ test('command - the declaration is the CLI', (t) => {
   const lib = fs.readFileSync(path.join(__dirname, '..', 'lib', 'configuration.js'), 'utf8')
 
   t.absent(/\bflag\(/.test(lib), 'and nowhere else either')
-  t.ok(lib.includes("require('paparam')"), 'a lifecycle line is read by the declaration')
-  t.ok(lib.includes('Configuration.reads('), 'which is what reads one')
+  t.ok(lib.includes("require('paparam')"), 'the declaration is what builds the CLI')
+  t.absent(
+    lib.includes('Configuration.reads('),
+    'and a lifecycle line is never read: a command is a command'
+  )
 
   const spelled = regexesIn(lib).filter((regex) => regex.includes('--'))
 
