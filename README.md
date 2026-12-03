@@ -167,20 +167,20 @@ Without `make.builds` build information is inferred from `package.json`, if pres
 
 The make lifecycle is `resolve -> make -> release`.
 
-| Step      | Declared as | Absent means                                      |
-| --------- | ----------- | ------------------------------------------------- |
-| `resolve` | a command   | this command resolves: toolchain, then the tree   |
-| `make`    | a command   | this command builds, from `builds`                |
-| `release` | a command   | this command collects the deployment folder       |
+| Step      | Declared as | Absent means                                    |
+| --------- | ----------- | ----------------------------------------------- |
+| `resolve` | a command   | this command resolves: toolchain, then the tree |
+| `make`    | a command   | this command builds, from `builds`              |
+| `release` | a command   | this command collects the deployment folder     |
 
 A step is either this command's own work or a command of yours. There is no third thing, and
 nothing is read out of a command line: a declared step is spawned, a step left out is done here.
 
-| Key             | Default        | Means                                                   |
-| --------------- | -------------- | ------------------------------------------------------- |
-| `resolveUnmet`  | `npm install`  | the command that installs a tree which is not all pear  |
-| `resolveUnmet`  | `false`        | npm never touches the tree                              |
-| `resolveMet`    | —              | the handover for a tree that is all pear links          |
+| Key            | Default       | Means                                                  |
+| -------------- | ------------- | ------------------------------------------------------ |
+| `resolveUnmet` | `npm install` | the command that installs a tree which is not all pear |
+| `resolveUnmet` | `false`       | npm never touches the tree                             |
+| `resolveMet`   | —             | the handover for a tree that is all pear links         |
 
 A declared `resolve` owns the tree, so `resolveUnmet` defaults to `false` beside one. `-u` on a run
 overrides it for that run.

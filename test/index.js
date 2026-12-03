@@ -401,24 +401,28 @@ test('lifecycle - a step env belongs to the project it names', async (t) => {
   t.ok(fs.existsSync(path.join(dir, 'step.json')), 'so the wrapper ran as declared')
 })
 
-test('lifecycle - a step that names this command keeps the flags it was declared with', BUILD, async (t) => {
-  const dir = await fixture(t, 'in-process')
-  const file = path.join(dir, 'pear.json')
-  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+test(
+  'lifecycle - a step that names this command keeps the flags it was declared with',
+  BUILD,
+  async (t) => {
+    const dir = await fixture(t, 'in-process')
+    const file = path.join(dir, 'pear.json')
+    const config = JSON.parse(fs.readFileSync(file, 'utf8'))
 
-  config.make.lifecycle.make = config.make.lifecycle.make.replace(
-    'SELF',
-    `"${process.execPath}" "${BIN}"`
-  )
-  fs.writeFileSync(file, JSON.stringify(config, null, 2))
+    config.make.lifecycle.make = config.make.lifecycle.make.replace(
+      'SELF',
+      `"${process.execPath}" "${BIN}"`
+    )
+    fs.writeFileSync(file, JSON.stringify(config, null, 2))
 
-  const run = make(dir, '--json', '--host', OTHER)
+    const run = make(dir, '--json', '--host', OTHER)
 
-  t.is(run.status, 0)
-  t.is(run.all('script').length, 1, 'a declared command is a command, spawned once')
-  t.ok(fs.existsSync(artifact(dir, OTHER, 'picked')), 'and it built what its own line names')
-  t.absent(fs.existsSync(artifact(dir, OTHER, 'unpicked')), 'and nothing else')
-})
+    t.is(run.status, 0)
+    t.is(run.all('script').length, 1, 'a declared command is a command, spawned once')
+    t.ok(fs.existsSync(artifact(dir, OTHER, 'picked')), 'and it built what its own line names')
+    t.absent(fs.existsSync(artifact(dir, OTHER, 'unpicked')), 'and nothing else')
+  }
+)
 
 test('lifecycle - false skips a step, toolchain and all', async (t) => {
   const dir = await fixture(t, 'no-resolve')
