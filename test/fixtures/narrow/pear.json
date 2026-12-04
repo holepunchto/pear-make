@@ -1,0 +1,18 @@
+{
+  "make": {
+    "hosts": ["darwin-arm64", "linux-x64"],
+    "builds": [
+      {
+        "name": "everywhere",
+        "entry": "entry.js",
+        "format": "executable"
+      },
+      {
+        "name": "linux-only",
+        "entry": "entry.js",
+        "format": "executable",
+        "hosts": ["linux-x64"]
+      }
+    ]
+  }
+}

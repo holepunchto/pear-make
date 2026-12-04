@@ -1,0 +1,15 @@
+{
+  "make": {
+    "lifecycle": {
+      "resolve": false,
+      "release": false,
+      "make": "npm run make"
+    },
+    "builds": [
+      {
+        "name": "fixture",
+        "entry": "index.js"
+      }
+    ]
+  }
+}
