@@ -37,13 +37,16 @@ async function fixture(t, name) {
   return dir
 }
 
+const printed = (text) => text.split(/\r?\n/).filter(Boolean)
+const why = (run) => (run.status === 0 ? undefined : run.stderr.trim() || run.stdout.trim())
+
 function make(dir, ...args) {
   const run = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: 'utf8' })
   const stdout = run.stdout === null ? '' : run.stdout.toString()
   const stderr = run.stderr === null ? '' : run.stderr.toString()
   const ops = []
 
-  for (const line of stdout.split('\n')) {
+  for (const line of printed(stdout)) {
     if (line.startsWith('{') === false) continue
     ops.push(JSON.parse(line))
   }
@@ -67,7 +70,9 @@ function make(dir, ...args) {
   }
 }
 
-const artifact = (dir, host, name) => path.join(dir, 'out', 'make', host, name)
+const ext = (host) => (host.startsWith('win32') ? '.exe' : '')
+const binary = (host, name) => name + ext(host)
+const artifact = (dir, host, name) => path.join(dir, 'out', 'make', host, binary(host, name))
 
 test('builds - package.json#bin is a standalone each', BUILD, async (t) => {
   const dir = await fixture(t, 'derived-bin')
@@ -132,8 +137,8 @@ test('builds - a name bare-build slugifies is renamed back', BUILD, async (t) =>
 
   t.is(run.status, 0)
   t.alike(run.data('renamed'), {
-    from: 'git-remote-git-pear',
-    to: 'git-remote-git+pear',
+    from: binary(HOST, 'git-remote-git-pear'),
+    to: binary(HOST, 'git-remote-git+pear'),
     host: HOST
   })
   t.ok(fs.existsSync(artifact(dir, HOST, 'git-remote-git+pear')), 'the name as declared')
@@ -277,7 +282,7 @@ test('release - the deployment folder is what an install reads', BUILD, async (t
     'and no config, since this project has none'
   )
   t.ok(
-    fs.existsSync(path.join(target, 'by-arch', HOST, 'app', 'fixture')),
+    fs.existsSync(path.join(target, 'by-arch', HOST, 'app', binary(HOST, 'fixture'))),
     'and the binary in the by-arch layout'
   )
 
@@ -374,7 +379,7 @@ test(
     const run = make(dir, '--json')
     const flat = run.stdout.replace(/\\/g, '')
 
-    t.is(run.status, 0)
+    t.is(run.status, 0, why(run))
     t.is(run.all('script').length, 1, 'the project own command is spawned once')
     t.is(run.data('script').command, 'npm run make')
     t.is(
@@ -417,7 +422,7 @@ test(
 
     const run = make(dir, '--json', '--host', OTHER)
 
-    t.is(run.status, 0)
+    t.is(run.status, 0, why(run))
     t.is(run.all('script').length, 1, 'a declared command is a command, spawned once')
     t.ok(fs.existsSync(artifact(dir, OTHER, 'picked')), 'and it built what its own line names')
     t.absent(fs.existsSync(artifact(dir, OTHER, 'unpicked')), 'and nothing else')
@@ -437,7 +442,7 @@ test('resolve - the toolchain is asserted, then the tree is handed on', BUILD, a
   const dir = await fixture(t, 'derived-name')
   const run = make(dir, '--json', 'resolve', '-u', 'echo unmet')
 
-  t.is(run.status, 0)
+  t.is(run.status, 0, why(run))
   t.is(run.tags[0], 'tool', 'the toolchain comes first')
   t.alike(run.data('tool'), { tool: 'bare-build', version: bareBuild.version, from: 'bundled' })
   t.alike(run.data('surveyed'), { pear: 0, unmet: 0, total: 0 }, 'then the dependencies, counted')
@@ -463,7 +468,7 @@ test('report - the ops are what the output says', BUILD, async (t) => {
   t.is(run.status, 0)
   t.absent(run.stdout.includes('undefined'), 'a tag with no line of its own prints nothing')
 
-  t.alike(run.stdout.split('\n').filter(Boolean), [
+  t.alike(printed(run.stdout), [
     `bare-build ${bareBuild.version} (bundled)`,
     `fixture ${OTHER}`,
     '  ' + artifact(dir, OTHER, 'fixture')
@@ -471,11 +476,7 @@ test('report - the ops are what the output says', BUILD, async (t) => {
 
   const json = make(dir, '--json', '--host', OTHER)
 
-  t.is(
-    json.ops.length,
-    json.stdout.split('\n').filter(Boolean).length,
-    '--json is one object per line and no prose'
-  )
+  t.is(json.ops.length, printed(json.stdout).length, '--json is one object per line and no prose')
   t.alike(
     json.ops.filter((op) => op.cmd !== 'make'),
     [],
