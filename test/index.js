@@ -98,6 +98,14 @@ test('builds - package.json#main is a build of its own', BUILD, async (t) => {
   t.alike(run.names(), ['Fixture'], 'named after productName')
   t.is(run.data('build').entry, 'index.js', 'entered at main')
   t.ok(fs.existsSync(artifact(dir, HOST, 'Fixture')), 'under the name as given, not the slug')
+
+  const other = make(dir, '--json', '--host', OTHER)
+
+  t.is(other.status, 0, why(other))
+  t.ok(
+    fs.existsSync(artifact(dir, OTHER, 'Fixture')),
+    'where the slug differs by case alone, whatever the filesystem makes of that'
+  )
 })
 
 test('builds - a project with only a name', BUILD, async (t) => {
