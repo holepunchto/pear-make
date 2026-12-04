@@ -74,7 +74,7 @@ const ext = (host) => (host.startsWith('win32') ? '.exe' : '')
 const binary = (host, name) => name + ext(host)
 const artifact = (dir, host, name) => path.join(dir, 'out', 'make', host, binary(host, name))
 
-test('builds - package.json#bin is a standalone each', BUILD, async (t) => {
+test('builds - package.json#bin is an executable each', BUILD, async (t) => {
   const dir = await fixture(t, 'derived-bin')
   const run = make(dir, '--json')
 
@@ -172,13 +172,13 @@ test('builds - a host map picks per host, and a group drops whole', BUILD, async
   t.is(signed.status, 0, 'the build goes on unsigned')
   t.alike(
     signed.all('dropped'),
-    [{ key: 'sign', reason: 'identity', host: 'darwin-arm64' }],
+    [{ key: 'darwin', reason: 'applicationIdentity', host: 'darwin-arm64' }],
     'an unset variable takes the group it is in, not half of it'
   )
 
   const unsigned = make(dir, '--json', '--host', 'linux-x64')
 
-  t.alike(unsigned.all('dropped'), [], 'a host the map says nothing about has no signing to drop')
+  t.alike(unsigned.all('dropped'), [], 'and another platform is no part of this build')
 })
 
 test('builds - what comes after -- is bare-build', BUILD, async (t) => {
@@ -196,6 +196,18 @@ test('builds - what comes after -- is bare-build', BUILD, async (t) => {
     'every build takes it, and says so'
   )
 
+  const grouped = make(dir, '--json', '--host', 'darwin-arm64', '--', '--darwin-icon-name', 'Big')
+
+  t.is(grouped.status, 0, why(grouped))
+  t.alike(
+    grouped.all('overridden'),
+    [
+      { key: 'darwin', host: 'darwin-arm64' },
+      { key: 'darwin', host: 'darwin-arm64' }
+    ],
+    'a flag named for a platform is the options of that platform, not one of its own'
+  )
+
   const own = make(dir, '--host', OTHER, '--', '--name', 'other')
 
   t.is(own.status, 1)
@@ -204,7 +216,7 @@ test('builds - what comes after -- is bare-build', BUILD, async (t) => {
     'the options pear-make sets itself are not reachable this way'
   )
 
-  const loose = make(dir, '--host', OTHER, '--', 'standalone')
+  const loose = make(dir, '--host', OTHER, '--', 'format')
 
   t.is(loose.status, 1)
   t.ok(loose.stderr.includes('is not a bare-build option'), 'and a bare word is no option at all')
@@ -218,7 +230,6 @@ test('builds - what a build cannot be', async (t) => {
     'empty.json': 'builds declares no builds',
     'item-not-an-object.json': 'is an object of bare-build options',
     'two-of-a-name.json': 'has two builds named "a"',
-    'both-modes.json': 'mutually exclusive',
     'unknown-host.json': 'Unsupported host',
     'bad-default-target.json': 'defaultTarget is a build name, or an array of them'
   }

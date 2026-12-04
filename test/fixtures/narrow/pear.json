@@ -5,12 +5,12 @@
       {
         "name": "everywhere",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       },
       {
         "name": "linux-only",
         "entry": "entry.js",
-        "standalone": true,
+        "format": "executable",
         "hosts": ["linux-x64"]
       }
     ]

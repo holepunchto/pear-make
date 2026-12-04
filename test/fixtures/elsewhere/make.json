@@ -5,7 +5,7 @@
       {
         "name": "fixture",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       }
     ]
   }

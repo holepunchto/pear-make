@@ -48,7 +48,7 @@
     "test:bare": "brittle-bare test/index.js",
     "test:node": "brittle-node test/index.js",
     "lint": "prettier . --check && lunte",
-    "make": "bare-build --standalone --name pear-make --out out/make bin.mjs",
+    "make": "bare-build --format executable --name pear-make --out out/make bin.mjs",
     "release": "node scripts/release.js"
   },
   "command": {
@@ -118,7 +118,7 @@
     "flag --version|-v": "Print the version"
   },
   "dependencies": {
-    "bare-build": "^1.7.0",
+    "bare-build": "^2.1.0",
     "bare-console": "^6.2.0",
     "bare-daemon": "^1.2.5",
     "bare-events": "^2.9.1",

@@ -8,12 +8,12 @@
       {
         "name": "unpicked",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       },
       {
         "name": "picked",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       }
     ]
   }

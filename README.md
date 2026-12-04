@@ -97,9 +97,12 @@ pear make install pear://<key>
 Anything after `--` is a bare-build option, overriding the build it belongs to:
 
 ```sh
-pear make -- --sign --identity "Dev ID" --no-standalone
-pear make --target production -- --minimum-version=12.0
+pear make -- --sign --darwin-application-identity "Dev ID" --format app
+pear make --target production -- --darwin-minimum-version=12.0
 ```
+
+A flag named for a platform, such as `--darwin-minimum-version`, is the options of that
+platform, which only apply to its own hosts.
 
 ## Configuration: `pear.json#make`
 
@@ -124,7 +127,7 @@ Set `lifecycle.make` to add capabilities such as notarizing & certificates.
 ### Builds
 
 `make.builds` is one
-[bare-build options object](https://github.com/holepunchto/bare-build#for-await-const-resource-of-buildentry-preflight-options)
+[bare-build options object](https://github.com/holepunchto/bare-build#for-await-const-resource-of-buildentry-options)
 per artifact, and nothing else:
 
 ```json
@@ -137,20 +140,27 @@ per artifact, and nothing else:
         "entry": "build/index.js",
         "identifier": "com.example.my-app",
         "icon": { "darwin-*": "my-app.icns", "default": "my-app.png" },
-        "package": { "darwin-*": false, "default": true },
-        "sign": {
-          "darwin-*": {
-            "identity": "$MAC_CODESIGN_IDENTITY",
-            "entitlements": "entitlements.plist",
-            "hardenedRuntime": true
-          },
-          "win32-*": { "subject": "${WINDOWS_SUBJECT:-CN=My App Source Build}" }
+        "format": { "darwin-*": "app", "default": "package" },
+        "darwin": {
+          "sign": true,
+          "applicationIdentity": "$MAC_CODESIGN_IDENTITY",
+          "entitlements": "entitlements.plist",
+          "hardenedRuntime": true
+        },
+        "win32": {
+          "sign": true,
+          "subject": "${WINDOWS_SUBJECT:-CN=My App Source Build}"
         }
       }
     ]
   }
 }
 ```
+
+**Formats.** `format` is `app`, `package` or `executable`, and defaults to `executable`.
+
+**Platforms.** `darwin`, `ios`, `android`, `linux` and `win32` are the options of that platform,
+which only apply to its own hosts and are no part of another platform's build.
 
 **Host maps.** Any option is `{ "<glob>": value, "default": value }`. First match wins, no match
 omits the option.
@@ -161,7 +171,7 @@ group it is in, so no `MAC_CODESIGN_IDENTITY` is no signing rather than half-for
 
 Anything after `--` is overrides configuration for **every** build in the run with the exception of `name` and `entry` which are unique to each build.
 
-Without `make.builds` build information is inferred from `package.json`, if present. The `package.json` `productName` or `name` field and `main` field provide the UI `name` and `entrypoint`. The `package.json` `name` and `bin` field string provide standalone `name` and `entry`. If the `bin` field is an object the each key is a build `name` and each value is the `entry`.
+Without `make.builds` build information is inferred from `package.json`, if present. The `package.json` `productName` or `name` field and `main` field provide the UI `name` and `entrypoint`. The `package.json` `name` and `bin` field string provide executable `name` and `entry`. If the `bin` field is an object the each key is a build `name` and each value is the `entry`.
 
 ### Lifecycle
 

@@ -42,15 +42,14 @@ const sources = []
 for (const name of listed) {
   const at = path.join(make, name)
 
-  if (fs.statSync(at).isDirectory() === false) {
-    if (wanted(here)) sources.push({ host: here, app: at })
-    continue
-  }
+  if (fs.statSync(at).isDirectory() === false) continue
 
-  if (OPTIONS[name] === undefined || wanted(name) === false) continue
+  const host = OPTIONS[name] !== undefined ? name : here.startsWith(name + '-') ? here : null
+
+  if (host === null || wanted(host) === false) continue
 
   for (const each of fs.readdirSync(at).filter((file) => file.startsWith('.') === false)) {
-    sources.push({ host: name, app: path.join(at, each) })
+    sources.push({ host, app: path.join(at, each) })
   }
 }
 

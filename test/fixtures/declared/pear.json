@@ -5,12 +5,12 @@
       {
         "name": "first",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       },
       {
         "name": "second",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       }
     ]
   }

@@ -4,7 +4,7 @@
       {
         "name": "git-remote-git+pear",
         "entry": "entry.js",
-        "standalone": true
+        "format": "executable"
       }
     ]
   }
