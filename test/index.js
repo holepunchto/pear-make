@@ -370,11 +370,11 @@ test(
   BUILD,
   async (t) => {
     const dir = await fixture(t, 'reentry')
-    const file = path.join(dir, 'package.json')
-    const pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
 
-    pkg.scripts.make = `"${process.execPath}" "${BIN}" --json`
-    fs.writeFileSync(file, JSON.stringify(pkg, null, 2))
+    fs.writeFileSync(
+      path.join(dir, 'self.json'),
+      JSON.stringify({ runtime: process.execPath, bin: BIN })
+    )
 
     const run = make(dir, '--json')
     const flat = run.stdout.replace(/\\/g, '')
