@@ -183,10 +183,15 @@ test('builds - a host map picks per host, and a group drops whole', BUILD, async
     [{ key: 'darwin', reason: 'applicationIdentity', host: 'darwin-arm64' }],
     'an unset variable takes the group it is in, not half of it'
   )
+  t.ok(
+    fs.existsSync(artifact(dir, 'darwin-arm64', 'fixture')),
+    'and a platform names its hosts, so a map of them needs no default'
+  )
 
   const unsigned = make(dir, '--json', '--host', 'linux-x64')
 
   t.alike(unsigned.all('dropped'), [], 'and another platform is no part of this build')
+  t.ok(fs.existsSync(artifact(dir, 'linux-x64', 'fixture')), 'on either side of the map')
 })
 
 test('builds - what comes after -- is bare-build', BUILD, async (t) => {
@@ -316,15 +321,28 @@ test('release - the deployment folder is what an install reads', BUILD, async (t
   t.ok(empty.data('error').message.includes(`--host ${HOST}`), 'for the host it is missing')
 })
 
-test('release - a host is an argument of its own, and flags come first', BUILD, async (t) => {
+test('release - an argument is a directory, and flags come first', BUILD, async (t) => {
   const dir = await fixture(t, 'derived-name')
 
   make(dir, '--host', OTHER)
 
-  const run = make(dir, '--json', 'release', OTHER)
+  const run = make(dir, '--json', 'release', '--host', OTHER)
 
-  t.is(run.status, 0)
-  t.ok(run.all('mirrored').length > 0, 'a bare host name is read as a host, not as a path')
+  t.is(run.status, 0, why(run))
+  t.ok(run.all('mirrored').length > 0, 'a host to collect comes from --host')
+
+  const named = make(dir, '--json', 'release', path.join('out', 'make', OTHER))
+
+  t.is(named.status, 0, why(named))
+  t.ok(named.all('mirrored').length > 0, 'and an argument is the directory to collect')
+
+  const loose = make(dir, 'release', OTHER)
+
+  t.is(loose.status, 1)
+  t.ok(
+    loose.stderr.includes(path.join(dir, OTHER)),
+    'so a host name alone is a directory of that name, which is not there'
+  )
 
   const stray = make(dir, 'release', OTHER, '--json')
 
@@ -368,7 +386,7 @@ test('lifecycle - a make script in package.json is nobody to pear-make', BUILD, 
   t.alike(run.names(), ['fixture'], 'the build is pear-make own, off package.json')
   t.absent(fs.existsSync(path.join(dir, 'step.json')), 'and the script never ran')
 
-  const released = make(dir, '--json', 'release', OTHER)
+  const released = make(dir, '--json', 'release', '--host', OTHER)
 
   t.is(released.status, 0)
   t.absent(released.tags.includes('script'), 'nor does it make release a script')

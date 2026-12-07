@@ -10,7 +10,7 @@ import updaterLib from './lib/updater.js'
 import Configuration from './lib/configuration.js'
 
 const { spawnUpdater, runUpdater } = updaterLib
-const { isLink, isPear, HOSTS, terminal, prompt } = Repo
+const { isLink, isPear, terminal, prompt } = Repo
 
 const appName = pkg.productName || pkg.name
 
@@ -81,8 +81,8 @@ export default async function run(channel) {
     return
   }
 
-  const paths = named.filter((name) => name in HOSTS === false)
-  const hosts = [...(flags.host || []), ...named.filter((name) => name in HOSTS)]
+  const paths = named
+  const hosts = flags.host || []
 
   const cloned = isLink(source)
   const published = cloned === false && isPear(source)
@@ -146,7 +146,7 @@ export default async function run(channel) {
     }
 
     if (configuration.installed === false) {
-      const unresolved = await render(repo.resolve({ unmet: flags.unmet }), emit)
+      const unresolved = await render(repo.resolve(), emit)
 
       if (unresolved !== null && unresolved !== undefined) return unresolved
     }

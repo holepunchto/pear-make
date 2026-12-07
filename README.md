@@ -5,11 +5,11 @@
 Builds with [bare-build](https://github.com/holepunchto/bare-build),
 resolves and installs with [pear-repo](https://github.com/holepunchto/pear-repo).
 
-- Git-repository tag-driven peer-to-peer over-the-air updates
-- Toolchain and dependency resolution over the swarm
 - Declarative builds in `pear.json#make`
-- Configuration-driven deployment build releases
-- Compile & install from a `git+pear://` source link
+- Lifecycle steps handed to declared commands, for signing and notarizing
+- Deployment folder ready for `pear stage` with `pear make release`
+- Compile and install straight from a `git+pear://` repository with `pear make install`
+- Dependency trees of `"dep": "git+pear://..."` links install over the swarm
 
 ## Get
 
@@ -19,7 +19,7 @@ Comes with [Pear](https://install.pears.com):
 pear make -h
 ```
 
-Can also be installed with `pear` as `pear-make`
+Or install it as a command of its own:
 
 ```sh
 pear install pear://u3d888539k964t6omfzxdmf1a9c4jx4iiprm8jyt56x91izm78sy
@@ -41,28 +41,29 @@ Compile:
 
 ```sh
 pear make
+pear make ../other-project
 ```
 
-Verify toolchain dependencies, trigger dependency install
+Check the toolchain, then install the dependencies:
 
 ```sh
 pear make resolve
 ```
 
-Build a deployment folder:
+Collect a deployment folder:
 
 ```sh
 pear make release
 ```
 
-Install an app from source Git repo:
+Install from a source repository:
 
 ```sh
 pear make install git+pear://<key>/my-app
 pear make install ./app-repo
 ```
 
-Install directly from a deployment build release:
+Install from a deployment folder:
 
 ```sh
 pear make install ./out/release
@@ -74,25 +75,26 @@ Install a published app:
 pear make install pear://<key>
 ```
 
+`pear make` and `pear make resolve` take the project as an argument, defaulting to `.`.
+
 ### Flags
 
-| Flag              | Where            | Description                                              |
-| ----------------- | ---------------- | -------------------------------------------------------- |
-| `--host`          | all              | Host to target, repeatable. Defaults to this host        |
-| `--target`        | all              | Build only this target, repeatable                       |
-| `--config`        | all              | Read `{ "make": {...} }` from this file, not pear.json   |
-| `--yes`, `-y`     | all              | Answer yes to every confirmation                         |
-| `--json`          | all              | Newline delimited JSON output                            |
-| `--no-updates`    | all              | Do not start the updater                                 |
-| `--version`, `-v` | all              | Version                                                  |
-| `--help`, `-h`    | all              | Help                                                     |
-| `--to`            | release, install | Deployment folder, or install destination                |
-| `--unmet`, `-u`   | resolve          | Command to install the tree with. Default: `npm install` |
-| `--update-window` | all              | Updater wait in ms. Default: 30000                       |
+| Flag              | Where            | Description                                                         |
+| ----------------- | ---------------- | ------------------------------------------------------------------- |
+| `--host`          | all              | Hosts, repeatable. Defaults to this host, or to every host built    |
+| `--target`        | all              | Builds to make, by name, repeatable. Defaults to `defaultTarget`    |
+| `--config`        | all              | Read `{ "make": {...} }` from this file, not pear.json              |
+| `--yes`, `-y`     | all              | Answer yes to every confirmation                                    |
+| `--json`          | all              | Newline delimited JSON output                                       |
+| `--no-updates`    | all              | Do not start the updater                                            |
+| `--version`, `-v` | all              | Version                                                             |
+| `--help`, `-h`    | all              | Help                                                                |
+| `--to`            | release, install | Deployment folder, or install destination                           |
+| `--unmet`, `-u`   | resolve          | Command to install the dependency tree with. Default: `npm install` |
+| `--update-window` | all              | Updater wait in ms. Default: 30000                                  |
 
 - Flags read the same before or after the command.
-- `--to` is an error when `release` is a declared command, which writes where it writes.
-- A bare host name is a `release` argument: `pear make release linux-x64 win32-x64`.
+- Hosts come from `--host`, and an argument is always a path.
 
 Anything after `--` is a bare-build option, overriding every build in the run:
 
@@ -101,8 +103,7 @@ pear make -- --sign --darwin-application-identity "Dev ID" --format app
 pear make --target production -- --darwin-minimum-version=12.0
 ```
 
-A flag named for a platform, such as `--darwin-minimum-version`, is the options of that
-platform, which only apply to its own hosts.
+These are bare-build's own flags, spelled as bare-build's CLI spells them.
 
 ## Configuration: `pear.json#make`
 
@@ -110,25 +111,24 @@ platform, which only apply to its own hosts.
 { "make": {} }
 ```
 
-Every key is optional, and so is the file: `{ "make": {} }` is default when absent `pear.json`
+That is the default: every key is optional, and so is the file.
 
 - `out` – (optional) Where output and a release go, relative to the project. Defaults to `out`.
-- `hosts` – (optional) What the project supports. Absent refuses none.
-- `defaultTarget` – (optional) A build name, or an array of them, that a bare `pear make`
-  makes instead of all of them. `--target` overrides it.
+- `hosts` – (optional) What the project supports. Any host builds when this is absent.
+- `defaultTarget` – (optional) The build name, or names, to build when no `--target` is given.
 - `toolchain` – (optional) Tool name → entry, merged over the `npm` and `pear` defaults.
-- `lifecycle` – (optional) `resolve`, `make`, `release`, `resolveUnmet`, `resolveMet`. See [Lifecycle](#lifecycle).
-- `release` – (optional) `{ "target": "out/release" }`, where `pear make release` writes the
+- `lifecycle` – (optional) `resolve`, `make`, `release`, `resolveUnmet`, `resolveMet`. Declare one
+  and that command runs the step, such as a signing or notarizing wrapper around the build.
+  See [Lifecycle](#lifecycle).
+- `release` – (optional) `{ "to": "out/release" }`, where `pear make release` writes the
   deployment folder, relative to the project. `--to` overrides it for one run.
 - `builds` – (optional) An array of bare-build options objects. See [Builds](#builds).
-
-Set `lifecycle.make` to add capabilities such as notarizing & certificates.
 
 ### Builds
 
 `make.builds` is one
 [bare-build options object](https://github.com/holepunchto/bare-build#for-await-const-resource-of-buildentry-options)
-per artifact, and nothing else:
+per artifact:
 
 ```json
 {
@@ -139,8 +139,8 @@ per artifact, and nothing else:
         "name": "my-app",
         "entry": "build/index.js",
         "identifier": "com.example.my-app",
-        "icon": { "darwin-*": "my-app.icns", "default": "my-app.png" },
-        "format": { "darwin-*": "app", "default": "package" },
+        "icon": { "darwin": "my-app.icns", "default": "my-app.png" },
+        "format": { "darwin": "app", "default": "package" },
         "darwin": {
           "sign": true,
           "applicationIdentity": "$MAC_CODESIGN_IDENTITY",
@@ -157,61 +157,74 @@ per artifact, and nothing else:
 }
 ```
 
-**Formats.** `format` is `app`, `package` or `executable`, and defaults to `executable`.
+**Formats.** `format` is `app`, `package` or `executable`. A build that declares none gets
+bare-build's own default, `app`, which needs an `identifier`. A build derived from `package.json`
+is an `executable`.
 
-**Hosts.** A build's own `hosts` narrows it to those, so it sits out a run for any other.
+**Hosts.** `hosts` on a build limits that build to those hosts. A run for any other host leaves
+the build out.
 
-**Platforms.** `darwin`, `ios`, `android`, `linux` and `win32` are the options of that platform,
-which only apply to its own hosts and are no part of another platform's build.
+**Platforms.** An option named `darwin`, `ios`, `android`, `linux` or `win32` holds bare-build's
+options for that platform's hosts. The `darwin` group above reaches `darwin-arm64` and
+`darwin-x64`, and is no part of a `linux-x64` build.
 
-**Host maps.** Any option is `{ "<glob>": value, "default": value }`. First match wins, no match
-omits the option.
+**Host maps.** Any option's _value_ can be an object keyed by host instead of a plain value, and
+pear-make picks one before bare-build runs. A key is a host, a platform, a glob, or `default`, and
+the first to match wins — `"darwin-arm64"`, `"darwin"`, `"darwin-*"`, `"*"`. With nothing matched
+and no `default`, the option is left out.
 
-**Variables.** `$VAR`, `${VAR}` and `${VAR:-fallback}` come from the environment, where empty is
-unset. With no fallback an unset variable drops its option, with a warning — and drops the whole
-group it is in, so no `MAC_CODESIGN_IDENTITY` is no signing rather than half-formed signing.
+Position is what tells the two apart: `darwin` as an option is a platform group, `darwin` inside a
+value is the hosts of that platform.
 
-Anything after `--` overrides the configuration of **every** build in the run, except `name`,
-`entry` and `hosts`, which are a build's own and are refused there.
+**Variables.** `$VAR`, `${VAR}` and `${VAR:-fallback}` come from the environment, where an empty
+value counts as unset. An unset variable with no fallback drops its option and warns, and takes the
+whole group it sits in with it: with no `MAC_CODESIGN_IDENTITY` set, the `darwin` group above is
+dropped and the build comes out unsigned rather than half-signed.
 
-Without `make.builds` the builds are derived from `package.json`, if present. A `bin` string is one
-build, named after `productName` or `name`, entered at `bin`. A `bin` object is a build per key,
-named after the key and entered at its value. A `main` is a build of its own, named the same way —
-as is a `name` on its own, entered at `index.js`. Every derived build is an `executable`.
+Anything after `--` overrides the configuration of **every** build in the run. `name`, `entry` and
+`hosts` belong to one build each, so passing them after `--` is an error.
+
+Without `make.builds`, the builds come from `package.json`:
+
+| In `package.json` | Gives                                                           |
+| ----------------- | --------------------------------------------------------------- |
+| `bin` a string    | one build, named `productName` or `name`, entered at `bin`      |
+| `bin` an object   | one build per key, named for the key, entered at its value      |
+| `main`            | one build, named `productName` or `name`, entered at `main`     |
+| neither           | one build, named `productName` or `name`, entered at `index.js` |
+
+A project with both `bin` and `main` gets both, unless they land on the same name — then `bin`
+holds it and `main` is passed over. Every derived build is an `executable`.
 
 ### Lifecycle
 
-The make lifecycle is `resolve -> make -> release`.
+The make lifecycle is `resolve -> make -> release`. pear-make does each step itself, unless
+`make.lifecycle` declares a command for it — then that command is spawned instead.
 
-| Step      | Declared as | Absent means                                    |
-| --------- | ----------- | ----------------------------------------------- |
-| `resolve` | a command   | this command resolves: toolchain, then the tree |
-| `make`    | a command   | this command builds, from `builds`              |
-| `release` | a command   | this command collects the deployment folder     |
+| Step      | Declared as | Left out means                                          |
+| --------- | ----------- | ------------------------------------------------------- |
+| `resolve` | a command   | pear-make resolves: toolchain, then the dependency tree |
+| `make`    | a command   | pear-make builds, from `builds`                         |
+| `release` | a command   | pear-make collects the deployment folder                |
 
-A step is either this command's own work or a command of yours. There is no third thing, and
-nothing is read out of a command line: a declared step is spawned, a step left out is done here.
+| Key            | Default       | Means                                                            |
+| -------------- | ------------- | ---------------------------------------------------------------- |
+| `resolveUnmet` | `npm install` | the command that installs a tree holding npm dependencies        |
+| `resolveUnmet` | `false`       | npm never touches the tree                                       |
+| `resolveMet`   | —             | the command that takes over when every dependency is a pear link |
 
-| Key            | Default       | Means                                                  |
-| -------------- | ------------- | ------------------------------------------------------ |
-| `resolveUnmet` | `npm install` | the command that installs a tree which is not all pear |
-| `resolveUnmet` | `false`       | npm never touches the tree                             |
-| `resolveMet`   | —             | the handover for a tree that is all pear links         |
+A declared `resolve` owns the dependency tree, so `resolveUnmet` defaults to `false` whenever
+`resolve` is declared. `-u` on a run overrides that for the run.
 
-A declared `resolve` owns the tree, so `resolveUnmet` defaults to `false` beside one. `-u` on a run
-overrides it for that run.
+A declared command is spawned once per host:
 
-A declared step is spawned once and stops there. If the command is itself a `pear make` — any
-spelling of it, or a script that ends in one — it arrives with `PEAR_REPO_STEP` and
-`PEAR_REPO_STEP_ROOT` in its environment and runs that step rather than spawning it again. So
-`"make": "npm run make"` whose script is `pear make` builds once; so does `"make": "pear make"`,
-one hop later than leaving it out. A clone has a root of its own, so it runs its own declared
-steps, and a script that is not pear-make — the usual case, a wrapper that signs or notarizes — is
-untouched by any of this.
-
-A declared command keeps the flags it was declared with, and is spawned once per host, with the
-host in `PEAR_MAKE_HOST` and appended to its arguments. Nothing else of the run's is added to
-someone else's command.
+- It keeps the flags it was declared with, and gets the host both in `PEAR_MAKE_HOST` and appended
+  to its arguments. Nothing else of the run's is added to a declared command.
+- A command that is itself a `pear make`, however it is invoked, arrives with `PEAR_REPO_STEP` and
+  `PEAR_REPO_STEP_ROOT` set, and runs the step rather than spawning it again. So
+  `"make": "npm run make"` whose script is `pear make` builds once, and so does
+  `"make": "pear make"`.
+- A clone has a root of its own, so it runs its own declared steps.
 
 ### Toolchain
 
@@ -221,14 +234,17 @@ someone else's command.
 
 | Entry                                 | Means                                                                               |
 | ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `host:#semver:>=10`                   | The machine's own copy.                                                             |
+| `host:#semver:>=10`                   | This machine's own copy, found on `PATH`.                                           |
 | `npm:#semver:^1.7.0`                  | By npm, under the key's own name.                                                   |
 | `npm:other-name#semver:^1.7.0`        | By npm, under another name.                                                         |
 | `pear://<key>#semver:^3.7.0`          | By `pear install`.                                                                  |
 | `git+pear://<key>/tool#semver:^1.2.3` | By `pear make install`.                                                             |
 | `^1.7.0`                              | Shorthand: `host:` for `npm`, `pear`, `node` and `git`, `npm:` for everything else. |
 
-**Nothing is fetched.** The scheme is for provenance and remedy only.
+`host:` is this machine, unrelated to the `--host` a build is made for.
+
+**Nothing is fetched.** The scheme records where a tool comes from, so that a version out of range
+can print the command that installs one in range.
 
 Tools are expected to be on `PATH`.
 
@@ -250,15 +266,16 @@ pear 3.7.0 (host)
 - `bare-build 2.1.0 (bundled)` is the copy pear-make ships, never one on this machine
 - `npm 11.21.3 (global)` is an `npm:` entry, found on `PATH` or by `npm ls -g`
 - `pear 3.7.0 (host)` is a `host:`, `pear://` or `git+pear://` entry, found on `PATH`
-- `0 of 43 dependencies are pear links` counts direct dependencies only, no lockfile read
-
+- `0 of 43 dependencies are pear links` counts `package.json#dependencies` only — no
+  `devDependencies`, no lockfile, nothing nested
 - An out of range version is an error, and prints the command that installs one in range
-- `lifecycle.resolveUnmet: false` refuses the handover, and a declared `resolve` defaults to it
+- `lifecycle.resolveUnmet: false` never hands the tree to npm, and a declared `resolve` defaults to
+  `false`
 - Use `-u "npm ci"` where the project commits a lockfile
 
 | Flag            | Does                                                             |
 | --------------- | ---------------------------------------------------------------- |
-| `--unmet`, `-u` | The command that installs a tree which is not all pear links     |
+| `--unmet`, `-u` | The command that installs a tree holding npm dependencies        |
 | `--host`        | Hosts a declared `lifecycle.resolve` command is spawned for      |
 | `--config`      | Take the toolchain and lifecycle from this file, not `pear.json` |
 
@@ -268,39 +285,61 @@ pear 3.7.0 (host)
 pear make
 ```
 
-Make the binary or application container for the system host using [`bare-build`](https://github.com/holepunchto/bare-build) and `pear.json#make` as configuration.
+Make the binary or application container for this host with
+[`bare-build`](https://github.com/holepunchto/bare-build), configured by `pear.json#make`:
 
-Each declared build is a bare-build artifact, mapped to the name it was declared with at
-`out/make/<host>`, on every platform.
+```
+out/make/darwin-arm64/my-app
+```
+
+Each build produces one artifact in `out/make/<host>`, named after the build's `name` and carrying
+whatever extension its format has — `.exe` for an executable on Windows, none on Linux.
 
 | Flag       | Does                                                             |
 | ---------- | ---------------------------------------------------------------- |
-| `--host`   | Hosts to build for, repeatable. Defaults to this one             |
+| `--host`   | Hosts to build for, repeatable. Defaults to this host            |
 | `--target` | Builds to make, by name, repeatable. Defaults to `defaultTarget` |
 | `--config` | Take `make` from this file, not `pear.json`                      |
 | `--`       | bare-build options, applied to every build in the run            |
 
 ## Release
 
+```sh
+pear make release
+```
+
 ```
 out/
   make/
-    darwin-arm64/<artifact>     ← pear make
-    linux-x64/<artifact>
+    darwin-arm64/my-app         ← pear make
+    linux-x64/my-app
   release/                      ← pear make release
     package.json
     pear.json
-    by-arch/<host>/app/<artifact>
+    by-arch/darwin-arm64/app/my-app
+    by-arch/linux-x64/app/my-app
+```
+
+A release collects every host built under `out/make`, so one `pear make release` deploys
+everything `pear make` has made. `--host` narrows it to the ones named, and an argument collects a
+directory of built artifacts whose last segment names the host it was built for:
+
+```sh
+pear make release
+pear make release --host linux-x64 --host win32-x64
+pear make release ./elsewhere/darwin-arm64
 ```
 
 - `out/release` is the deployment folder `pear stage` publishes and an install reads.
 - The `pear-build` library writes it, with `pear.json` copied in beside `package.json`.
-- An empty `out/make/<host>` is an error, naming the `pear make` to run.
+- Hosts outside `make.hosts` are passed over, and a named one is an error.
+- Nothing built is an error, and the message names the `pear make --host` that fills it.
+- `--to` is an error alongside a declared `release` command, which picks its own destination.
 
 | Flag       | Does                                                                    |
 | ---------- | ----------------------------------------------------------------------- |
-| `--to`     | Where the deployment folder goes, instead of `release.target`           |
-| `--host`   | Which `out/make/<host>` to collect, repeatable. Bare host names do too  |
+| `--to`     | Where the deployment folder goes, instead of `release.to`               |
+| `--host`   | Narrow the collection to these hosts, repeatable                        |
 | `--config` | Take `make` from this file, and copy that file in beside `package.json` |
 
 ## Install
@@ -309,20 +348,27 @@ out/
 pear make install git+pear://<key>/my-app
 ```
 
-Peer-to-peer git clone is resolved, compiled, released, then placed on system.
+pear-make clones the repository over peer-to-peer, resolves it, compiles it, collects a deployment
+folder, then places the app on this system.
 
-- `git+pear://<fork>.<length>.<key>/my-app` is immutable: byte-identical every time.
-- `git+pear://<key>/my-app` installs the latest git tag
-- `git+pear://<key>/my-app#semver:^1.2.3` installs newest tag in semver range
-- `git+pear://<key>/my-app#main` installs branch HEAD
-- `git+pear://<key>/my-app#v2.0.0-rc.1` installs specific tag
-- `git+pear://<key>/my-app#9f2c1ab` installs specific commit
+- `git+pear://<key>/my-app` installs the highest release tag
+- `git+pear://<key>/my-app#semver:^1.2.3` installs the highest release tag in range
+- `git+pear://<key>/my-app#main` installs the head of a branch
+- `git+pear://<key>/my-app#v2.0.0-rc.1` installs one tag
+- `git+pear://<key>/my-app#9f2c1ab` installs one commit, in full or abbreviated
+- `git+pear://<fork>.<length>.<key>/my-app` is immutable: byte-identical every time
 
-| Flag          | Does                                                             |
-| ------------- | ---------------------------------------------------------------- |
-| `--to`        | Where the app goes, instead of this OS app directory             |
-| `--host`      | Hosts to build and collect for, repeatable. Defaults to this one |
-| `--yes`, `-y` | Answer the consent prompts a clone's own commands raise          |
+A release tag is one that parses as semver, with or without a leading `v`. Any other tag is passed
+over when a range or the highest tag is being chosen, and reachable by name as a `#<ref>`.
+
+`#<ref>` is anything git can check out — a branch, a tag, or a commit id. A name is looked up
+first, so a branch called `deadbeef` is that branch, not a commit.
+
+| Flag          | Does                                                              |
+| ------------- | ----------------------------------------------------------------- |
+| `--to`        | Where the app goes, instead of this OS app directory              |
+| `--host`      | Hosts to build and collect for, repeatable. Defaults to this host |
+| `--yes`, `-y` | Answer the consent prompts a clone's own commands raise           |
 
 ## Development
 
@@ -332,19 +378,14 @@ bare bin.mjs --help      # or node bin.mjs --help
 npm test                 # brittle, on bare and node
 npm run lint             # prettier check + lunte
 npm run format           # prettier write
+npm run make             # build pear-make itself
 ```
 
 - Source asks for builtins, and `package.json#imports` maps them per runtime.
 - Bare's resolver honours the map. Node resolves the builtin.
 - `npm test` runs both. `test:bare` and `test:node` run one.
-- The updater is Bare's alone, so its log is imported inside it.
-
-pear-make bootstraps itself with bare-build directly, not with `pear make`:
-
-```sh
-npm run make             # bare-build --format executable --name pear-make --out out/make bin.mjs
-```
-
+- The updater runs on Bare only, so it imports its logger inside itself rather than at the top of
+  the file.
 - `bare bin.mjs --updater` runs the daemon alone.
 
 ## LICENSE
