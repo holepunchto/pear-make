@@ -94,7 +94,7 @@ pear make install pear://<key>
 - `--to` is an error when `release` is a declared command, which writes where it writes.
 - A bare host name is a `release` argument: `pear make release linux-x64 win32-x64`.
 
-Anything after `--` is a bare-build option, overriding the build it belongs to:
+Anything after `--` is a bare-build option, overriding every build in the run:
 
 ```sh
 pear make -- --sign --darwin-application-identity "Dev ID" --format app
@@ -159,6 +159,8 @@ per artifact, and nothing else:
 
 **Formats.** `format` is `app`, `package` or `executable`, and defaults to `executable`.
 
+**Hosts.** A build's own `hosts` narrows it to those, so it sits out a run for any other.
+
 **Platforms.** `darwin`, `ios`, `android`, `linux` and `win32` are the options of that platform,
 which only apply to its own hosts and are no part of another platform's build.
 
@@ -169,9 +171,13 @@ omits the option.
 unset. With no fallback an unset variable drops its option, with a warning — and drops the whole
 group it is in, so no `MAC_CODESIGN_IDENTITY` is no signing rather than half-formed signing.
 
-Anything after `--` is overrides configuration for **every** build in the run with the exception of `name` and `entry` which are unique to each build.
+Anything after `--` overrides the configuration of **every** build in the run, except `name`,
+`entry` and `hosts`, which are a build's own and are refused there.
 
-Without `make.builds` build information is inferred from `package.json`, if present. The `package.json` `productName` or `name` field and `main` field provide the UI `name` and `entrypoint`. The `package.json` `name` and `bin` field string provide executable `name` and `entry`. If the `bin` field is an object the each key is a build `name` and each value is the `entry`.
+Without `make.builds` the builds are derived from `package.json`, if present. A `bin` string is one
+build, named after `productName` or `name`, entered at `bin`. A `bin` object is a build per key,
+named after the key and entered at its value. A `main` is a build of its own, named the same way —
+as is a `name` on its own, entered at `index.js`. Every derived build is an `executable`.
 
 ### Lifecycle
 
@@ -203,8 +209,8 @@ one hop later than leaving it out. A clone has a root of its own, so it runs its
 steps, and a script that is not pear-make — the usual case, a wrapper that signs or notarizes — is
 untouched by any of this.
 
-A declared command keeps the flags it was declared with. The host is appended as `--host` when a
-run names one, and travels in `PEAR_MAKE_HOST` either way; nothing else of the run's is added to
+A declared command keeps the flags it was declared with, and is spawned once per host, with the
+host in `PEAR_MAKE_HOST` and appended to its arguments. Nothing else of the run's is added to
 someone else's command.
 
 ### Toolchain
@@ -235,18 +241,18 @@ pear make resolve
 Each build tool in `pear.json#make.toolchain` is asserted, then the dependency tree is handed to npm.
 
 ```
-bare-build 1.7.0 (bundled)
+bare-build 2.1.0 (bundled)
 npm 11.21.3 (global)
 pear 3.7.0 (host)
 0 of 43 dependencies are pear links — the tree resolves off the swarm
 ```
 
-- `bare-build 1.7.0 (bundled)` is the copy pear-make ships, never one on this machine
+- `bare-build 2.1.0 (bundled)` is the copy pear-make ships, never one on this machine
 - `npm 11.21.3 (global)` is an `npm:` entry, found on `PATH` or by `npm ls -g`
 - `pear 3.7.0 (host)` is a `host:`, `pear://` or `git+pear://` entry, found on `PATH`
 - `0 of 43 dependencies are pear links` counts direct dependencies only, no lockfile read
 
-- Out of range versions print causes a mitigation command to be output
+- An out of range version is an error, and prints the command that installs one in range
 - `lifecycle.resolveUnmet: false` refuses the handover, and a declared `resolve` defaults to it
 - Use `-u "npm ci"` where the project commits a lockfile
 
@@ -264,7 +270,8 @@ pear make
 
 Make the binary or application container for the system host using [`bare-build`](https://github.com/holepunchto/bare-build) and `pear.json#make` as configuration.
 
-Deslugifies bare-build slugification: `git-remote-git+pear` -> `git-remote-git-pear` -> `git-remote-git+pear`.
+Each declared build is a bare-build artifact, mapped to the name it was declared with at
+`out/make/<host>`, on every platform.
 
 | Flag       | Does                                                             |
 | ---------- | ---------------------------------------------------------------- |
@@ -302,7 +309,7 @@ out/
 pear make install git+pear://<key>/my-app
 ```
 
-Peer-to-peer git clone is resolved, compiled, released, then placed on system,.
+Peer-to-peer git clone is resolved, compiled, released, then placed on system.
 
 - `git+pear://<fork>.<length>.<key>/my-app` is immutable: byte-identical every time.
 - `git+pear://<key>/my-app` installs the latest git tag
@@ -321,7 +328,7 @@ Peer-to-peer git clone is resolved, compiled, released, then placed on system,.
 
 ```sh
 npm install
-npm start -- --help      # bare bin.mjs
+bare bin.mjs --help      # or node bin.mjs --help
 npm test                 # brittle, on bare and node
 npm run lint             # prettier check + lunte
 npm run format           # prettier write
@@ -332,10 +339,10 @@ npm run format           # prettier write
 - `npm test` runs both. `test:bare` and `test:node` run one.
 - The updater is Bare's alone, so its log is imported inside it.
 
-pear-make builds itself off `package.json#bin`, with no builds declared:
+pear-make bootstraps itself with bare-build directly, not with `pear make`:
 
 ```sh
-npm run make
+npm run make             # bare-build --format executable --name pear-make --out out/make bin.mjs
 ```
 
 - `bare bin.mjs --updater` runs the daemon alone.
