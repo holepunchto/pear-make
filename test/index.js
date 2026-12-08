@@ -318,7 +318,10 @@ test('release - the deployment folder is what an install reads', BUILD, async (t
     empty.data('error').message.includes(`run: ${process.execPath}`),
     'nothing built names the command that would build it, as invoked here'
   )
-  t.ok(empty.data('error').message.includes(`--host ${HOST}`), 'for the host it is missing')
+  t.ok(
+    empty.data('error').message.includes('--host <host>'),
+    'and asks for a host rather than assuming one, since a release collects whatever is built'
+  )
 })
 
 test('release - an argument is a directory, and flags come first', BUILD, async (t) => {
@@ -352,6 +355,46 @@ test('release - an argument is a directory, and flags come first', BUILD, async 
     'and a flag behind one is refused rather than taken as a directory'
   )
 })
+
+test(
+  'release - every host built is collected, into the folder the config names',
+  BUILD,
+  async (t) => {
+    const dir = await fixture(t, 'destined')
+
+    make(dir, '--host', HOST)
+    make(dir, '--host', OTHER)
+
+    const run = make(dir, '--json', 'release')
+    const target = path.join(dir, 'dist', 'deploy')
+
+    t.is(run.status, 0, why(run))
+    t.is(run.data('released').target, target, 'make.release.to is where the folder goes')
+    t.alike(
+      run
+        .data('releasing')
+        .apps.map((app) => app.host)
+        .sort(),
+      [HOST, OTHER].sort(),
+      'and a release nobody gave hosts to collects every host that is built'
+    )
+
+    for (const host of [HOST, OTHER]) {
+      t.ok(
+        fs.existsSync(path.join(target, 'by-arch', host, 'app', binary(host, 'fixture'))),
+        `${host} is in the by-arch layout`
+      )
+    }
+
+    const one = make(dir, '--json', 'release', '--host', OTHER)
+
+    t.alike(
+      one.data('releasing').apps.map((app) => app.host),
+      [OTHER],
+      'and --host narrows it back to the hosts named'
+    )
+  }
+)
 
 test('release - --to is refused when the project collects its own', async (t) => {
   const dir = await fixture(t, 'collect')
