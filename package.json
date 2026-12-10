@@ -1,17 +1,18 @@
 {
   "name": "pear-make",
-  "version": "0.0.0-rc.1",
-  "description": "Make binaries & application containers from source",
+  "version": "2.1.1",
+  "description": "Compile & install applications from source",
   "bin": "bin.mjs",
   "files": [
     "bin.mjs",
+    "channel.js",
     "lib",
     "pear.json",
     "NOTICE",
     "CHANGELOG.md"
   ],
   "upgrade": {
-    "production": "pear://u3d888539k964t6omfzxdmf1a9c4jx4iiprm8jyt56x91izm78sy",
+    "production": "pear://khhsziry4be6crpn9nqyg5o5bsw4qfk9t4tkdswcr3b1bt5jw5sy",
     "stage": "pear://m897mcrjujjk9hbcs18qf8yz993wkyhguttoxu8fre1qtd9dy3uo",
     "dev": "pear://m9b5fx8druw5rpdoq8s4583ecuw5btwg5rxra93nwcy414ptt74y"
   },
@@ -47,11 +48,11 @@
     "test:bare": "brittle-bare test/index.js",
     "test:node": "brittle-node test/index.js",
     "lint": "prettier . --check && lunte",
-    "make": "bare-build --format executable --name pear-make --out out/make bin.mjs",
-    "release": "node scripts/release.js"
+    "make": "node scripts/make.mjs",
+    "release": "node scripts/release.mjs"
   },
   "command": {
-    "summary": "Make binaries & application containers from source",
+    "summary": "Compile & install applications from source",
     "description": "Configure with <source>/pear.json#make",
     "arg [source]": "The project to build (default: .)",
     "rest [-- <args>]": "Override flags after -- passed to bare-build",
@@ -71,7 +72,7 @@
       "flag --with <command>": "Install with this (default: npm install)"
     },
     "command release": {
-      "summary": "Collect a deployment folder from compiled apps",
+      "summary": "Build a deployment folder from compiled apps",
       "rest [...paths]": "App directories to collect (default: out/make/<host>)",
       "flag --to <dir>": "Where it goes (default: out/release)"
     },
@@ -87,12 +88,12 @@
       }
     ],
     "flag --target <name>": [
-      "Build only this target, repeatable",
+      "Target to build, repeatable",
       {
         "multiple": true
       }
     ],
-    "flag --config <file>": "Read { \"make\": { … } } from this file, not pear.json",
+    "flag --config <file>": "Read { \"make\": { ... } } from this file, not pear.json",
     "flag --yes|-y": "Answer yes to every confirmation",
     "flag --json": "Newline delimited JSON output",
     "flag --storage <dir>": [
@@ -128,12 +129,21 @@
     "bare-process": "^4.4.1",
     "bare-storage": "^1.1.1",
     "bare-subprocess": "^6.2.2",
+    "bare-which": "^2.0.1",
+    "corestore": "^7.16.1",
     "fs-native-extensions": "^1.5.2",
     "graceful-goodbye": "^1.3.3",
+    "hypercore-crypto": "^3.7.0",
+    "hyperdrive": "^13.3.4",
+    "hyperswarm": "^4.17.2",
+    "localdrive": "^2.2.1",
     "paparam": "^1.15.0",
-    "pear-repo": "github:holepunchto/pear-repo",
+    "pear-install": "github:holepunchto/pear-install#force",
+    "pear-link": "^5.0.1",
+    "pear-repo": "github:holepunchto/pear-repo#repo-step",
     "pear-runtime": "^1.3.1",
     "ready-resource": "^1.2.0",
+    "tiny-byte-size": "^1.1.0",
     "which-runtime": "^1.4.0"
   },
   "devDependencies": {

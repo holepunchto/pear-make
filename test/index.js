@@ -134,7 +134,7 @@ test('builds - a declaration replaces package.json, it does not fill it in', BUI
 
   t.is(missing.status, 1)
   t.ok(
-    missing.stderr.includes('No build named "nope" — builds are: first, second'),
+    missing.stderr.includes('No build named "nope". Builds are: first, second'),
     'and a name that is not there names the ones that are'
   )
 })
@@ -549,7 +549,9 @@ test('report - the ops are what the output says', BUILD, async (t) => {
   t.absent(run.stdout.includes('undefined'), 'a tag with no line of its own prints nothing')
 
   t.alike(printed(run.stdout), [
+    ':= Retrieval',
     `bare-build ${bareBuild.version} (bundled)`,
+    ':= Compilation',
     `fixture ${OTHER}`,
     '  ' + artifact(dir, OTHER, 'fixture')
   ])
@@ -823,8 +825,8 @@ test('lib - a build, and nothing else', (t) => {
 
   t.alike(
     fs.readdirSync(lib).sort(),
-    ['configuration.js', 'log.js', 'updater.js'],
-    'a build, the updater that keeps this evergreen, and where it writes'
+    ['configuration.js', 'log.js', 'updater.js', 'vendor.js'],
+    'a build, the drive it reads, the updater that keeps this evergreen, and where it writes'
   )
 
   for (const name of fs.readdirSync(lib)) {
@@ -832,7 +834,10 @@ test('lib - a build, and nothing else', (t) => {
 
     const body = fs.readFileSync(path.join(lib, name), 'utf8')
 
-    t.absent(/bare-subprocess|bare-tty/.test(body), 'spawning and asking are pear-repo own')
+    t.absent(
+      /bare-subprocess|bare-tty|child_process|require\(['"]tty['"]\)/.test(body),
+      'spawning and asking are pear-repo own'
+    )
 
     for (const found of body.matchAll(/require\(['"]([^'".#][^'"]*)['"]\)/g)) {
       external.add(found[1])
@@ -842,7 +847,7 @@ test('lib - a build, and nothing else', (t) => {
   t.absent(external.has('pear-runtime'), [...external].sort().join(' '))
   t.ok(external.has('bare-build'), 'bare-build ships here')
   t.ok(external.has('pear-repo'), 'and everything that is not a build is pear-repo')
-  t.absent(external.has('hyperdrive'), 'which is where the swarm went')
+  t.ok(external.has('hyperdrive'), 'except the drive a host runtime is vendored from')
   t.absent(fs.existsSync(path.join(__dirname, '..', 'index.js')), 'pear-make is a command')
   t.absent('main' in manifest, 'so it has no main')
   t.absent('exports' in manifest, 'and nothing to export')

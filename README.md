@@ -5,11 +5,12 @@
 Builds with [bare-build](https://github.com/holepunchto/bare-build),
 resolves and installs with [pear-repo](https://github.com/holepunchto/pear-repo).
 
-- Declarative builds in `pear.json#make`
-- Lifecycle steps handed to declared commands, for signing and notarizing
+- Declare builds once in `pear.json#make`, make them for any host with `pear make --host`
+- Build tools checked, and the install command printed, with `pear make resolve`
 - Deployment folder ready for `pear stage` with `pear make release`
-- Compile and install straight from a `git+pear://` repository with `pear make install`
-- Dependency trees of `"dep": "git+pear://..."` links install over the swarm
+- A whole app compiled and placed from a `git+pear://` repository with `pear make install`
+- Any step — resolve, make, release — handed to a declared command with `make.lifecycle`
+- Dependency trees of `"dep": "git+pear://..."` links resolve peer-to-peer with `pear make resolve`
 
 ## Get
 
@@ -81,7 +82,7 @@ pear make install pear://<key>
 
 | Flag              | Where            | Description                                                         |
 | ----------------- | ---------------- | ------------------------------------------------------------------- |
-| `--host`          | all              | Hosts, repeatable. Defaults to this host, or to every host built    |
+| `--host`          | all              | Hosts to build for, repeatable. Defaults to this host               |
 | `--target`        | all              | Builds to make, by name, repeatable. Defaults to `defaultTarget`    |
 | `--config`        | all              | Read `{ "make": {...} }` from this file, not pear.json              |
 | `--yes`, `-y`     | all              | Answer yes to every confirmation                                    |
@@ -320,26 +321,23 @@ out/
     by-arch/linux-x64/app/my-app
 ```
 
-A release collects every host built under `out/make`, so one `pear make release` deploys
-everything `pear make` has made. `--host` narrows it to the ones named, and an argument collects a
-directory of built artifacts whose last segment names the host it was built for:
+- `out/release` is the deployment folder `pear stage` publishes and an install reads.
+- The `pear-build` library writes it, with `pear.json` copied in beside `package.json`.
+- An empty `out/make/<host>` is an error, and the message names the `pear make --host` that fills it.
+- `--to` is an error alongside a declared `release` command, which picks its own destination.
+
+`--host` collects `out/make/<host>`. An argument collects a directory of built artifacts, whose
+last segment names the host it was built for:
 
 ```sh
-pear make release
 pear make release --host linux-x64 --host win32-x64
 pear make release ./elsewhere/darwin-arm64
 ```
 
-- `out/release` is the deployment folder `pear stage` publishes and an install reads.
-- The `pear-build` library writes it, with `pear.json` copied in beside `package.json`.
-- Hosts outside `make.hosts` are passed over, and a named one is an error.
-- Nothing built is an error, and the message names the `pear make --host` that fills it.
-- `--to` is an error alongside a declared `release` command, which picks its own destination.
-
 | Flag       | Does                                                                    |
 | ---------- | ----------------------------------------------------------------------- |
 | `--to`     | Where the deployment folder goes, instead of `release.to`               |
-| `--host`   | Narrow the collection to these hosts, repeatable                        |
+| `--host`   | Which `out/make/<host>` to collect, repeatable                          |
 | `--config` | Take `make` from this file, and copy that file in beside `package.json` |
 
 ## Install
@@ -378,9 +376,19 @@ bare bin.mjs --help      # or node bin.mjs --help
 npm test                 # brittle, on bare and node
 npm run lint             # prettier check + lunte
 npm run format           # prettier write
-npm run make             # build pear-make itself
+npm run make             # build pear-make itself, for this host
+npm run make -- linux-x64 win32-x64
+npm run release          # collect out/make into out/release
+
+CHANNEL=stage npm run make
+CHANNEL=pear://<key> npm run make
 ```
 
+- A build is compiled for one channel: `production` by default, or whatever `CHANNEL` names.
+- The channel is a key of `package.json#upgrade`, or a `pear://` key link to follow instead.
+- It is compiled in, not read at runtime: the build rewrites `channel.js` in the bundle.
+- `channel.js` is what a run from source reads, so a checkout follows whatever it says.
+- The channel picks the drive that updates arrive on, and that host runtimes are vendored from.
 - Source asks for builtins, and `package.json#imports` maps them per runtime.
 - Bare's resolver honours the map. Node resolves the builtin.
 - `npm test` runs both. `test:bare` and `test:node` run one.

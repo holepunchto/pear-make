@@ -1,8 +1,10 @@
-const fs = require('fs')
-const path = require('path')
-const process = require('process')
-const { platform, arch } = require('which-runtime')
-const build = require('pear-build')
+import fs from 'fs'
+import path from 'path'
+import process from 'process'
+import { createRequire } from 'module'
+import { platform, arch } from 'which-runtime'
+import build from 'pear-build'
+import bareBuildPkg from 'bare-build/package' with { type: 'json' }
 
 const OPTIONS = {
   'darwin-arm64': 'darwinArm64App',
@@ -17,7 +19,9 @@ const OPTIONS = {
   'ios-x64-simulator': 'iosX64Simulator'
 }
 
-const root = path.join(__dirname, '..')
+const load = createRequire(import.meta.url)
+
+const root = path.join(import.meta.dirname, '..')
 const make = path.join(root, 'out', 'make')
 const target = path.join(root, 'out', 'release')
 const here = `${platform}-${arch}`
@@ -84,10 +88,40 @@ release.on('building', () => console.log(`Releasing into ${target}`))
 release.on('mirrored', ({ from, to }) => console.log(`${from} -> ${to}`))
 release.on('error', () => {})
 
-release.done().then(
-  () => console.log('Released'),
-  (err) => {
-    console.error(err.message)
-    process.exit(1)
+function vendor() {
+  const version = bareBuildPkg.version
+
+  for (const host of new Set(sources.map(({ host }) => host))) {
+    let from = null
+
+    try {
+      from = load(`bare-build-${host}`)
+    } catch {
+      console.error(
+        `bare-build-${host} is not installed, so ${host} has no runtime to publish\n` +
+          `A release without it cannot cross-compile for ${host}`
+      )
+      process.exit(1)
+    }
+
+    const dir = path.join(target, 'by-arch', host, 'vendor', 'bare-build', version)
+    const to = path.join(dir, 'bare')
+
+    fs.mkdirSync(dir, { recursive: true })
+    fs.copyFileSync(from, to)
+    fs.chmodSync(to, 0o644)
+
+    console.log(`${host} ${path.relative(root, to)}`)
   }
-)
+}
+
+try {
+  await release.done()
+
+  vendor()
+
+  console.log('Released')
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
