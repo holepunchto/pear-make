@@ -1,0 +1,16 @@
+{
+  "make": {
+    "hosts": ["darwin-arm64", "linux-x64"],
+    "builds": [
+      {
+        "name": "fixture",
+        "entry": "entry.js",
+        "format": { "darwin": "executable", "linux": "executable", "win32": "executable" },
+        "darwin": {
+          "sign": true,
+          "applicationIdentity": { "darwin-arm64": "$PEAR_MAKE_TEST_IDENTITY" }
+        }
+      }
+    ]
+  }
+}
