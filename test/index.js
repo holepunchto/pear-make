@@ -825,7 +825,7 @@ test('lib - a build, and nothing else', (t) => {
 
   t.alike(
     fs.readdirSync(lib).sort(),
-    ['configuration.js', 'log.js', 'updater.js', 'vendor.js'],
+    ['configuration.js', 'constants.js', 'errors.js', 'log.js', 'updater.js', 'vendor.js'],
     'a build, the drive it reads, the updater that keeps this evergreen, and where it writes'
   )
 

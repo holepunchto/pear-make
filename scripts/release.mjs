@@ -4,32 +4,26 @@ import process from 'process'
 import { createRequire } from 'module'
 import { platform, arch } from 'which-runtime'
 import build from 'pear-build'
+import Repo from 'pear-repo'
+import constants from '../lib/constants.js'
 import bareBuildPkg from 'bare-build/package' with { type: 'json' }
 
-const OPTIONS = {
-  'darwin-arm64': 'darwinArm64App',
-  'darwin-x64': 'darwinX64App',
-  'linux-arm64': 'linuxArm64App',
-  'linux-x64': 'linuxX64App',
-  'win32-arm64': 'win32Arm64App',
-  'win32-x64': 'win32X64App',
-  'android-arm64': 'androidArm64',
-  'ios-arm64': 'iosArm64',
-  'ios-arm64-simulator': 'iosArm64Simulator',
-  'ios-x64-simulator': 'iosX64Simulator'
-}
+const { HOSTS } = Repo
+const { OUT, VENDOR_MODE } = constants
+
+const option = (host) => (HOSTS[host] === undefined ? undefined : HOSTS[host].option)
 
 const load = createRequire(import.meta.url)
 
 const root = path.join(import.meta.dirname, '..')
-const make = path.join(root, 'out', 'make')
-const target = path.join(root, 'out', 'release')
+const make = path.join(root, OUT, 'make')
+const target = path.join(root, OUT, 'release')
 const here = `${platform}-${arch}`
 
 const asked = process.argv.slice(2)
 
 for (const name of asked) {
-  if (OPTIONS[name] === undefined) {
+  if (option(name) === undefined) {
     console.error(`${name} is not a host\nUsage: npm run release -- [host...]`)
     process.exit(1)
   }
@@ -48,7 +42,7 @@ for (const name of listed) {
 
   if (fs.statSync(at).isDirectory() === false) continue
 
-  const host = OPTIONS[name] !== undefined ? name : here.startsWith(name + '-') ? here : null
+  const host = option(name) !== undefined ? name : here.startsWith(name + '-') ? here : null
 
   if (host === null || wanted(host) === false) continue
 
@@ -66,14 +60,14 @@ if (sources.length === 0) {
 const options = {}
 
 for (const { host, app } of sources) {
-  const option = OPTIONS[host]
+  const key = option(host)
 
-  if (option === undefined) {
+  if (key === undefined) {
     console.error(`${app} is built for ${host}, which pear-build has no option for`)
     process.exit(1)
   }
 
-  options[option] = [...(options[option] || []), app]
+  options[key] = [...(options[key] || []), app]
   console.log(`${host} ${path.relative(root, app)}`)
 }
 
@@ -109,7 +103,7 @@ function vendor() {
 
     fs.mkdirSync(dir, { recursive: true })
     fs.copyFileSync(from, to)
-    fs.chmodSync(to, 0o644)
+    fs.chmodSync(to, VENDOR_MODE)
 
     console.log(`${host} ${path.relative(root, to)}`)
   }

@@ -9,9 +9,11 @@ import pkg from './package.json' with { type: 'json' }
 import Repo from 'pear-repo'
 import updaterLib from './lib/updater.js'
 import Configuration from './lib/configuration.js'
+import constants from './lib/constants.js'
 
 const { spawnUpdater, runUpdater } = updaterLib
 const { isLink, isPear, terminal, prompt } = Repo
+const { LOG, LOG_MAX, UPDATE_WINDOW, NAME } = constants
 
 const STDOUT = 1
 const STDERR = 2
@@ -48,8 +50,6 @@ function sectioned(tag, data) {
   return SECTIONS[tag] || null
 }
 
-const appName = pkg.productName || pkg.name
-
 const executable = path.basename(process.execPath, path.extname(process.execPath))
 const isDev = executable === 'bare' || executable === 'node'
 const script = isDev ? process.argv[1] : null
@@ -73,7 +73,7 @@ function refuse(bailed) {
   const what = bailed.flag ? '--' + bailed.flag.name : bailed.arg ? bailed.arg.value : ''
   const reason = bailed.reason.charAt(0) + bailed.reason.slice(1).toLowerCase().replace(/_/g, ' ')
 
-  console.error(`${reason}: ${what}`.trim() + `\nRun ${appName} --help for usage.`)
+  console.error(`${reason}: ${what}`.trim() + `\nRun ${NAME} --help for usage.`)
   process.exitCode = 1
 }
 
@@ -91,9 +91,9 @@ export default async function run() {
 
   const flags = cmd.flags
 
-  const storage = flags.storage || (isDev ? null : path.join(persistent(), appName))
-  const dir = storage || path.join(os.tmpdir(), 'pear', appName)
-  const wait = Number(flags.updateWindow) || 30000
+  const storage = flags.storage || (isDev ? null : path.join(persistent(), NAME))
+  const dir = storage || path.join(os.tmpdir(), 'pear', NAME)
+  const wait = Number(flags.updateWindow) || UPDATE_WINDOW
 
   const updates = flags.updates !== false && isDev === false
 
@@ -122,7 +122,7 @@ export default async function run() {
   const stray = named.find((name) => name.startsWith('-'))
 
   if (stray) {
-    console.error(`Flags come first: ${stray} was read as a path\nRun ${appName} --help for usage.`)
+    console.error(`Flags come first: ${stray} was read as a path\nRun ${NAME} --help for usage.`)
     process.exitCode = 1
     return
   }
@@ -137,7 +137,7 @@ export default async function run() {
   if (remote && mode !== 'install') {
     console.error(
       `${source} is ${cloned ? 'a repository' : 'an app'} to install:\n` +
-        `  ${appName} install ${source}`
+        `  ${NAME} install ${source}`
     )
     process.exitCode = 1
     return
@@ -178,7 +178,7 @@ export default async function run() {
 
     if (failed !== null && failed !== undefined) process.exitCode = 1
   } catch (err) {
-    if (flags.json) emit('error', { message: err.message })
+    if (flags.json) emit('error', { message: err.message, code: err.code ?? null })
     else console.error(err.message)
     process.exitCode = 1
   } finally {
@@ -233,7 +233,7 @@ async function updater(dir, wait) {
     const { default: FileLog } = await import('bare-file-logger')
     const { default: Console } = await import('bare-console')
 
-    const output = new FileLog(path.join(dir, 'updates.log'), { maxSize: 1024 * 1024 })
+    const output = new FileLog(path.join(dir, LOG), { maxSize: LOG_MAX })
     const log = { log: new Console(output), close: () => output.close() }
 
     const instance = await runUpdater(pkg, dir, wait, isDev, log)
@@ -362,7 +362,7 @@ async function render(stream, emit) {
   return failed
 }
 
-function consent({ what, command, cwd }) {
+function consent({ command, cwd }) {
   if (terminal() === false) return true
 
   const where = cwd ? `\n  in ${cwd}` : ''
