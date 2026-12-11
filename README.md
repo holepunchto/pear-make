@@ -114,6 +114,45 @@ These are bare-build's own flags, spelled as bare-build's CLI spells them.
 
 That is the default: every key is optional, and so is the file.
 
+The whole structure, every key and its default in one view:
+
+```
+{
+  "make": {
+    "out": "out",                           output root
+    "hosts": ["darwin-arm64", "win32-x64"], supported hosts. absent refuses none
+    "defaultTarget": ["production"],        what a bare `pear make` picks
+
+    "toolchain": {                          tool -> <scheme>:<locator>#semver:<range>
+      "npm": "npm:#semver:>=10",            scheme is host:, npm:, pear:// or git+pear://
+      "pear": "pear://<key>#semver:^3.7.0"  a bare range is host: for npm, pear, node,
+    },                                      git and npm: for anything else
+
+    "lifecycle": {                     spawn this, false to skip, absent to do it here.
+      "resolve": "./resolve.sh",       A spawn that comes back here for the same step runs it
+      "make": "npm run make",          rather than spawning again, so a step may be a command
+      "release": "npm run release",    that is this command. No toolchain step: resolve asserts
+      "resolveUnmet": "npm install",   it. resolveUnmet installs a tree that is not all pear,
+      "resolveMet": false              and is false beside a declared resolve, which owns it
+    },
+
+    "release": {
+      "to": "out/release"                     deployment folder
+    },
+
+    "builds": [                               each object is a bare-build options
+      {                                       object, nothing else
+        "name": "my-app",                     defaults to productName or name
+        "entry": "index.js",                  bare-build entry. defaults to main
+        "hosts": ["darwin-arm64"],            narrows this build to these hosts
+        "format": "executable",               app, package or executable
+        "darwin": { "sign": true }            any other key is a bare-build option
+      }
+    ]
+  }
+}
+```
+
 - `out` – (optional) Where output and a release go, relative to the project. Defaults to `out`.
 - `hosts` – (optional) What the project supports. Any host builds when this is absent.
 - `defaultTarget` – (optional) The build name, or names, to build when no `--target` is given.
