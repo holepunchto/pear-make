@@ -1,6 +1,6 @@
 {
   "name": "pear-make",
-  "version": "2.1.1",
+  "version": "1.1.0",
   "description": "Compile & install applications from source",
   "bin": "bin.mjs",
   "files": [
