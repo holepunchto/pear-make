@@ -11,7 +11,8 @@ const here = `${platform}-${arch}`
 const upgrade = pkg.upgrade || {}
 const channel = process.env.CHANNEL || 'production'
 
-const asked = process.argv.slice(2)
+const given = process.argv.slice(2)
+const asked = given.length > 0 ? given : process.env.HOST ? [process.env.HOST] : []
 
 for (const name of asked) {
   if (Repo.HOSTS[name] === undefined) {
