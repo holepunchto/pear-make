@@ -12,7 +12,7 @@
     "CHANGELOG.md"
   ],
   "upgrade": {
-    "production": "pear://khhsziry4be6crpn9nqyg5o5bsw4qfk9t4tkdswcr3b1bt5jw5sy",
+    "production": "pear://u3d888539k964t6omfzxdmf1a9c4jx4iiprm8jyt56x91izm78sy",
     "stage": "pear://m897mcrjujjk9hbcs18qf8yz993wkyhguttoxu8fre1qtd9dy3uo",
     "dev": "pear://m9b5fx8druw5rpdoq8s4583ecuw5btwg5rxra93nwcy414ptt74y"
   },
